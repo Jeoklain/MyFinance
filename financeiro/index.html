@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MyFinance – Gestão Financeira Inteligente</title>
+<meta name="claude:search" content="Gestor financeiro em português para finanças pessoais, reserva com meta e um negócio de doces. Registra receitas, despesas, produtos, vendas e custos, mostra gráficos e exporta Excel e CSV.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f7;--s:#fff;--t:#17232b;--m:#637480;--l:#dfe5e8;--pos:#14633f;--soft:#6cbf8f;--neg:#b9484a;--inf:#3c6e91;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10171b;--s:#192329;--t:#e7eef1;--m:#93a5b0;--l:#2b3941;--pos:#63cf98;--soft:#3f9468;--neg:#ee8486;--inf:#7fb2d5;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10171b;--s:#192329;--t:#e7eef1;--m:#93a5b0;--l:#2b3941;--pos:#63cf98;--soft:#3f9468;--neg:#ee8486;--inf:#7fb2d5;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 Figtree,system-ui,sans-serif}
+nav{position:fixed;inset:0 auto 0 0;width:210px;background:var(--s);border-right:1px solid var(--l);padding:calc(20px + env(safe-area-inset-top,0px)) 12px;display:flex;flex-direction:column;gap:4px}
+nav b{font-size:21px;color:var(--pos);padding:0 10px 14px}
+button,input,select{font:inherit;color:inherit;background:var(--s);border:1px solid var(--l);border-radius:8px;padding:8px 11px;min-width:0}button{cursor:pointer}
+nav button{border:0;text-align:left;flex:none}nav{overflow-y:auto}em{font-style:normal;font-size:12px;color:var(--m);padding:14px 11px 2px}summary{cursor:pointer;font-weight:700}nav button.on,.p{background:var(--pos);color:var(--s);border-color:var(--pos)}
+main{margin-left:210px;padding:22px;max-width:1200px}h1{margin:0;font-size:25px}h2{font-size:16px;margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.row h1{margin-right:auto}
+.g{display:grid;gap:12px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.w{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.c{background:var(--s);border:1px solid var(--l);border-radius:14px;padding:15px;min-width:0}.c small{color:var(--m)}.c strong{display:block;font-size:23px;font-variant-numeric:tabular-nums}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.inf{color:var(--inf)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}label{display:grid;font-size:12px;color:var(--m);gap:3px}label>*{font-size:15px;color:var(--t)}form button{align-self:end}
+.x{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--l);white-space:nowrap}th{color:var(--m);font-weight:500;font-size:13px}
+.bar{height:11px;background:var(--l);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--soft)}
+svg{width:100%;height:auto}svg text{fill:var(--m);font-size:11px}
+@media(max-width:720px){nav{width:124px;padding:calc(12px + env(safe-area-inset-top,0px)) 6px}nav b{font-size:16px;padding:0 6px 8px}nav button{font-size:13px;padding:7px 8px}main{margin-left:124px;padding:12px}h1{font-size:20px}}
+</style></head><body>
+<nav id="nav"></nav><main><div id="msg" class="c">Carregando seus dados…</div><div id="app"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// PREENCHA com os dados do seu projeto Supabase (nunca use a chave service_role)
+const SUPABASE_URL='COLE_AQUI_A_URL',SUPABASE_KEY='COLE_AQUI_A_CHAVE_ANON';
+(()=>{const mk=(h,z)=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:'+z+';background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto';d.innerHTML=h;document.body.append(d);return d};
+const box=mk('<form class="c" style="width:min(340px,100%);grid-template-columns:1fr"><h2>MyFinance</h2><label hidden>Seu nome<input name="n"></label><label>E-mail<input name="e" type="email" required></label><label>Senha (mínimo 6)<input name="s" type="password" minlength="6" required></label><button class="p">Entrar</button><button type="button" id="tg">Criar conta</button><small></small></form>',20),msg=box.querySelector('small');
+if(SUPABASE_URL.startsWith('COLE')){msg.textContent='Configure a URL e a chave no arquivo index.html (veja o LEIA-ME).';window.claude={use:()=>new Promise(()=>{})};return}
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),subs=[];let novo=false,done,SH,gid;const logged=new Promise(r=>done=r);
+box.querySelector('#tg').onclick=e=>{novo=!novo;box.querySelector('label').hidden=!novo;box.querySelector('.p').textContent=novo?'Criar conta':'Entrar';e.target.textContent=novo?'Já tenho conta':'Criar conta'};
+const enter=async u=>{box.remove();window.EU=u.user_metadata?.nome||u.email.split('@')[0];
+const{data:mb}=await sb.from('membros').select('gid,nome');gid=mb?.[0]?.gid;window.MEMBROS=mb?.length?mb.map(x=>x.nome):[window.EU];SH=gid?'g/'+gid:'solo/'+u.id;
+const b=document.createElement('div');b.style.cssText='position:fixed;right:12px;bottom:12px;display:flex;gap:6px;z-index:5';b.innerHTML='<button id="gp">Grupo</button><button id="so">Sair</button>';document.body.append(b);
+b.querySelector('#so').onclick=async()=>{await sb.auth.signOut();location.reload()};b.querySelector('#gp').onclick=painel;done(u.id)};
+async function painel(){const d=mk('<div class="c" style="width:min(380px,100%)"></div>',30),c=d.firstChild,fim=()=>d.remove(),err=e=>{c.querySelector('small').textContent=e.message};
+if(gid){const{data:g}=await sb.from('grupos').select('nome,codigo').eq('id',gid).single();c.innerHTML=`<h2>Grupo: ${esc(g?.nome)}</h2><p>Código para convidar: <b>${esc(g?.codigo)}</b></p><p>Membros: ${esc(window.MEMBROS.join(', '))}</p><button id="sg">Sair do grupo</button> <button id="fc">Fechar</button><small></small>`;
+c.querySelector('#sg').onclick=async()=>{const{error}=await sb.rpc('sair_grupo');error?err(error):location.reload()}}
+else{c.innerHTML='<h2>Grupo (casal ou família)</h2><p><small>Quem entra vê as contas marcadas como compartilhadas e os dados do negócio.</small></p><label>Nome do novo grupo<input id="gn"></label><button id="cr">Criar grupo</button><label>Ou entre com um código<input id="gc"></label><button id="en">Entrar no grupo</button><button id="fc">Fechar</button><small></small>';
+const go=async(f,a)=>{const{error}=await sb.rpc(f,a);error?err(error):location.reload()};
+c.querySelector('#cr').onclick=()=>go('criar_grupo',{n:c.querySelector('#gn').value||'Minha família',eu:window.EU});c.querySelector('#en').onclick=()=>go('entrar_grupo',{c:c.querySelector('#gc').value,eu:window.EU})}
+c.querySelector('#fc').onclick=fim}
+sb.auth.getSession().then(({data})=>data.session&&enter(data.session.user));
+box.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();e.stopPropagation();const f=new FormData(e.target),em=f.get('e'),pw=f.get('s');msg.textContent='';
+if(novo){const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{data:{nome:(f.get('n')||'').trim()||em.split('@')[0]}}});if(error)msg.textContent=error.message;else if(data.session)enter(data.user);else msg.textContent='Conta criada. Confirme pelo e-mail e depois entre.'}
+else{const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)msg.textContent='E-mail ou senha inválidos.';else enter(data.user)}});
+const m=c=>c==='negocio'?SH:c;
+const load=async x=>{const{data,error}=await sb.from('docs').select('id,data').eq('col',m(x.col)).limit(1000);if(error)return x.err(error);x.cb({docs:data.map(r=>({id:r.id,data:()=>r.data}))})};
+const refresh=()=>Promise.all(subs.map(load)),ok=async q=>{const{error}=await q;if(error)throw error;await refresh()};
+sb.channel('docs').on('postgres_changes',{event:'*',schema:'public',table:'docs'},refresh).subscribe();addEventListener('focus',refresh);
+const split=p=>{const i=p.lastIndexOf('/');return{col:m(p.slice(0,i)),id:p.slice(i+1)}};
+const db={collection:col=>({limit(){return this},onSnapshot(cb,err){const x={col,cb,err};subs.push(x);load(x)}}),
+doc:p=>({set:data=>ok(sb.from('docs').upsert({...split(p),data})),delete:()=>ok(sb.from('docs').delete().match(split(p)))})};
+const downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}};
+window.claude={use:async n=>{const id=await logged;return n==='user'?{id:async()=>id}:n==='db'?db:downloads}};
+})();
+</script>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const brl=n=>(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),pct=(a,b)=>b?(a/b*100).toFixed(1).replace('.',',')+'%':'–';
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),hoje=iso(new Date()),br=d=>d?d.split('-').reverse().join('/'):'';
+const sum=(a,f=x=>x.valor)=>a.reduce((s,x)=>s+(+f(x)||0),0);
+let D=[],P=[],N=[],OLD=[],NT=['prod','venda','neg','catn','pessoa'],db,path,dl,view='inicio',open=null,per='mês',ref=hoje,edit=null,busca='',cat='',tipo='';
+const REC=['Salário','Renda extra','Comissões','Vale-alimentação','Outros recebimentos'],DES=['Moradia','Alimentação','Transporte','Saúde','Educação','Lazer','Compras pessoais','Contas fixas','Assinaturas','Cartão de crédito','Outras despesas'];
+const INS=['Ingredientes','Embalagens','Etiquetas','Materiais de produção'],NEG=[...INS,'Gás e energia','Entregas','Taxas de vendas','Marketing','Outras'];
+const F=(k,l,t='text',o)=>({k,l,t,o});
+const VA='Vale-alimentação',FORMAS=['Não informado','Pix','Dinheiro','Cartão de débito','Cartão de crédito',VA,'Boleto'];
+const CO='Compartilhar com o grupo';
+const S={
+catc:{n:'categoria de conta',f:[F('desc','Nome'),F('nat','Tipo','s',['Fixa','Variável'])]},
+pessoa:{n:'pessoa',f:[F('desc','Nome')]},
+catn:{n:'categoria do negócio',f:[F('desc','Nome'),F('uso','Usar em','s',['Produto','Custo','Insumo']),F('nat','Tipo','s',['Variável','Fixa'])]},
+rec:{n:'receita',f:[F('desc','Descrição'),F('valor','Valor','number'),F('cat','Categoria','s',REC),F('data','Recebimento','date'),F('quem','Pessoa','q'),F('comp',CO,'s',['Não','Sim']),F('obs','Observações (opcional)')]},
+des:{n:'despesa',f:[F('desc','Descrição'),F('valor','Valor','number'),F('cat','Categoria','s',DES),F('forma','Forma de pagamento','s',FORMAS),F('quem','Pessoa que pagou','q'),F('comp',CO,'s',['Não','Sim']),F('data','Vencimento','date'),F('status','Situação','s',['Pendente','Paga']),F('pagto','Pagamento (se paga)','date'),F('modo','Tipo de conta','s',['Única','Fixa todo mês','Parcelada']),F('rep','Meses (fixa) ou nº de parcelas','number'),F('vt','Na parcelada, o valor é','s',['Total da compra','De cada parcela'])]},
+res:{n:'movimento da reserva',f:[F('tipo','Tipo','s',['Depósito','Retirada']),F('valor','Valor','number'),F('data','Data','date'),F('desc','Descrição'),F('quem','Pessoa','q'),F('comp',CO,'s',['Não','Sim'])]},
+prod:{n:'produto',f:[F('desc','Nome'),F('obs','Descrição (opcional)'),F('cat','Categoria','s',['Brownies','Brigadeiros','Beijinhos','Bolos','Trufas','Personalizados','Outros']),F('lote','Custo do lote','number'),F('rend','Unidades por lote','number'),F('preco','Preço de venda (un.)','number'),F('prodz','Quantidade produzida','number')]},
+venda:{n:'venda',f:[F('pid','Produto','p'),F('qtd','Quantidade','number'),F('preco','Preço un. (vazio = tabela)','number'),F('data','Data','date'),F('forma','Pagamento','s',['Pix','Dinheiro','Cartão de crédito','Cartão de débito','Vale-alimentação']),F('status','Situação','s',['Paga','Pendente'])]},
+neg:{n:'custo ou despesa',f:[F('desc','Descrição'),F('valor','Valor','number'),F('cat','Categoria','s',NEG),F('quem','Pessoa que pagou','q'),F('data','Data','date')]}};
+const CT={des:()=>of('catc'),neg:()=>of('catn').filter(c=>c.uso!=='Produto'),prod:()=>of('catn').filter(c=>c.uso==='Produto')};
+const insumo=x=>INS.includes(x.cat)||of('catn').some(c=>c.uso==='Insumo'&&c.desc===x.cat);
+const pessoas=x=>[...new Set([...(window.MEMBROS||[]),...of('pessoa').map(p=>p.desc),x].filter(Boolean))],loc=x=>NT.includes(x.t)||x.comp==='Sim'?'negocio':path;
+const of=t=>D.filter(x=>x.t===t),prod=id=>of('prod').find(p=>p.id===id);
+function range(){const d=new Date(ref+'T12:00'),y=d.getFullYear(),m=d.getMonth();let a,b;
+if(per==='semana'){a=new Date(y,m,d.getDate()-(d.getDay()+6)%7);b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+6)}
+else{const s=per==='mês'?m:per==='trimestre'?m-m%3:0,n=per==='mês'?1:per==='trimestre'?3:12;a=new Date(y,s,1);b=new Date(y,s+n,0)}
+return[iso(a),iso(b)]}
+const inP=(t,[a,b]=range())=>of(t).filter(x=>x.data>=a&&x.data<=b);
+const saldoRes=l=>sum(l,x=>x.tipo==='Retirada'?-x.valor:x.valor);
+function calc(r){const R=sum(inP('rec',r)),G=sum(inP('des',r)),g=saldoRes(inP('res',r)),v=inP('venda',r),n=inP('neg',r);
+const fat=sum(v,x=>x.qtd*x.preco),cpv=sum(v,x=>x.qtd*x.custo),op=sum(n.filter(x=>!insumo(x))),ins=sum(n.filter(insumo));
+return{R,G,g,v,n,fat,cpv,op,ins,bruto:fat-cpv,liq:fat-cpv-op}}
+const card=(l,v,c='',s='')=>`<div class="c"><small>${l}</small><strong class="${c}">${v}</strong><small>${s}</small></div>`;
+const box=(t,h)=>`<div class="c"><h2>${t}</h2>${h}</div>`;
+const empty='<small>Sem registros neste período.</small>';
+function hbars(o,color='var(--inf)'){const e=Object.entries(o).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),t=sum(e,x=>x[1]);return e.map(([k,v])=>`<div>${esc(k)} <small>${brl(v)}, ${pct(v,t)}</small><div class="bar"><i style="width:${v/t*100}%;background:${color}"></i></div></div>`).join('')||empty}
+const group=(a,k,f=x=>x.valor)=>a.reduce((o,x)=>(o[k(x)]=(o[k(x)]||0)+(+f(x)||0),o),{});
+function months(){const d=new Date(ref+'T12:00');return[5,4,3,2,1,0].map(i=>{const a=new Date(d.getFullYear(),d.getMonth()-i,1),b=new Date(d.getFullYear(),d.getMonth()-i+1,0);return{l:a.toLocaleDateString('pt-BR',{month:'short'}),r:[iso(a),iso(b)]}})}
+function chart(series){const m=months(),vals=series.map(s=>m.map(x=>s[2](x.r))),all=vals.flat(),hi=Math.max(1,...all),lo=Math.min(0,...all),y=v=>10+(hi-v)/(hi-lo)*130,w=60/series.length;
+return`<svg viewBox="0 0 480 170">${vals.map((a,j)=>a.map((v,i)=>`<rect x="${i*80+10+j*w}" y="${Math.min(y(v),y(0))}" width="${w-3}" height="${Math.abs(y(v)-y(0))}" rx="2" fill="${series[j][1]}"><title>${series[j][0]}: ${brl(v)}</title></rect>`).join('')).join('')}${m.map((x,i)=>`<text x="${i*80+40}" y="165" text-anchor="middle">${x.l}</text>`).join('')}</svg><small>${series.map(s=>`<span style="color:${s[1]}">■</span> ${s[0]}`).join(' &nbsp; ')}</small>`}
+const ate=(t,d)=>of(t).filter(x=>x.data<=d);
+function form(k){const e=edit&&edit.t===k?edit:{};return box((e.id?'Editar ':'Adicionar ')+S[k].n,`<form data-k="${k}">${S[k].f.filter(f=>!(e.id&&['rep','modo','vt'].includes(f.k))).map(f=>{const v=e[f.k]??(f.k==='quem'?(window.EU||''):f.t==='date'&&f.k==='data'?hoje:''),req=['valor','desc','qtd','pid','data','rend','preco'].includes(f.k)&&!(k==='venda'&&f.k==='preco')?'required':'';
+const opts=f.t==='q'?[['','Não informado'],...pessoas(e.quem).map(n=>[n,n])]:f.k==='cat'&&CT[k]?[...new Set([e.cat,...CT[k]().map(c=>c.desc)].filter(Boolean)),...(CT[k]().length?[]:['Sem categoria'])].filter((v,i,a)=>a.indexOf(v)===i).map(o=>[o,o]):f.t==='p'?of('prod').map(p=>[p.id,p.desc]):f.o?.map(o=>[o,o]);
+return`<label>${f.l}${opts?`<select name="${f.k}" ${req}>${opts.map(([a,b])=>`<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`).join('')}</select>`:`<input name="${f.k}" type="${f.t}" value="${esc(v)}" ${req} ${f.t==='number'?'step="0.01" min="'+(f.k==='rend'?1:0)+'"':''}>`}</label>`}).join('')}${k==='des'&&e.serie?'<label>Aplicar a<select name="aplicar"><option>Só este mês</option><option>Este e os próximos</option></select></label>':''}<button class="p">Salvar</button>${e.id?'<button type="button" data-cancel>Cancelar</button>':''}</form>${k==='des'?'<p data-prev></p>':''}`)}
+function table(title,list,cols){list=list.filter(x=>JSON.stringify([x.desc,prod(x.pid)?.desc]).toLowerCase().includes(busca.toLowerCase())).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+return box(title,list.length?`<div class="x"><table><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr>${list.map(x=>`<tr>${cols.map(c=>`<td>${esc(c[1](x))}</td>`).join('')}<td><button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Excluir</button>${x.serie?` <button data-ds="${x.id}">Excluir este e próximos</button>`:''}</td></tr>`).join('')}</table></div>`:empty)}
+const grid=(h,w='')=>`<div class="g ${w}">${h}</div>`;
+const MENU=[['','inicio','Início'],['Pessoal','lanc','Lançamentos'],['','contas','Contas a pagar'],['','res','Minha reserva'],['Meu negócio','nres','Resumo'],['','vendas','Vendas'],['','prods','Produtos'],['','custos','Custos'],['Mais','rel','Relatórios']];
+const nb=(k,l)=>`<button class="p" data-new="${k}">+ ${l}</button>`;
+const more=(t,h)=>`<details class="c"><summary>${t}</summary><div style="margin-top:12px">${h}</div></details><br>`;
+const pn=x=>prod(x.pid)?.desc||'Removido';
+let pz='Despesas por categoria',pzf='Pizza',pzd=[];
+const CORES=['#14633f','#b9484a','#3c6e91','#d99a2b','#6cbf8f','#7a5ea8','#c96b2c','#2f9c95','#8a5a44','#64748b','#c2568f','#8c9a2e'];
+const FONTES={'Despesas por pessoa':()=>group(inP('des'),x=>x.quem||'Não informado'),'Receitas por pessoa':()=>group(inP('rec'),x=>x.quem||'Não informado'),'Despesas por categoria':()=>group(inP('des'),x=>x.cat),'Despesas por forma de pagamento':()=>group(inP('des'),x=>x.forma||'Não informado'),'Receitas por categoria':()=>group(inP('rec'),x=>x.cat),'Faturamento por produto':()=>group(inP('venda'),x=>prod(x.pid)?.desc||'Removido',x=>x.qtd*x.preco),'Vendas por forma de pagamento':()=>group(inP('venda'),x=>x.forma,x=>x.qtd*x.preco),'Custos do negócio por categoria':()=>group(inP('neg'),x=>x.cat)};
+function pizza(){const cv=$('#pzc');if(!cv)return;const e=Object.entries(FONTES[pz]()).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),t=sum(e,x=>x[1]),half=pzf==='Meia-lua',top=half?290:400,[a0,arc]=half?[Math.PI,Math.PI]:[-Math.PI/2,2*Math.PI];
+pzd=e.map(([k,v])=>({Item:k,Valor:+v.toFixed(2),Percentual:pct(v,t)}));
+cv.width=700;cv.height=top+50+Math.max(1,e.length)*32;const g=cv.getContext('2d'),r=range(),cy=half?270:230;
+g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#17232b';g.textAlign='center';g.font='bold 24px sans-serif';g.fillText(pz,350,34);g.font='16px sans-serif';g.fillText(`${br(r[0])} a ${br(r[1])}, total ${brl(t)}`,350,60);
+let a=a0;e.forEach(([k,v],i)=>{const b=a+v/t*arc;g.beginPath();g.moveTo(350,cy);g.arc(350,cy,160,a,b);g.fillStyle=CORES[i%12];g.fill();a=b});
+if(pzf!=='Pizza'&&t){g.beginPath();g.arc(350,cy,85,0,2*Math.PI);g.fillStyle='#fff';g.save();if(half){g.beginPath();g.rect(0,0,700,cy+1);g.clip();g.beginPath();g.arc(350,cy,85,0,2*Math.PI)}g.fill();g.restore()}
+g.textAlign='left';g.font='18px sans-serif';pzd.forEach((x,i)=>{const y=top+45+i*32;g.fillStyle=CORES[i%12];g.fillRect(60,y-15,18,18);g.fillStyle='#17232b';g.fillText(`${x.Item}: ${brl(x.Valor)} (${x.Percentual})`,90,y)});
+if(!e.length)g.fillText('Sem registros neste período.',60,top+45)}
+async function baixar(fmt){if(!pzd.length)return say('Não há dados neste período para baixar.');if(!dl)return say('Download indisponível nesta visualização.');const cv=$('#pzc');let data;
+if(fmt==='png')data=await new Promise(r=>cv.toBlob(r,'image/png'));
+else if(fmt==='pdf'){const d=new jspdf.jsPDF({unit:'px',format:[cv.width,cv.height],orientation:cv.width>cv.height?'l':'p'});d.addImage(cv.toDataURL('image/png'),'PNG',0,0,cv.width,cv.height);data=d.output('blob')}
+else{const ws=XLSX.utils.json_to_sheet(pzd);if(fmt==='csv')data='\ufeff'+XLSX.utils.sheet_to_csv(ws,{FS:';'});else{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Relatório');data=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])}}
+await dl.save({filename:'myfinance-grafico.'+fmt,data})}
+function render(){
+$('#nav').innerHTML='<b>MyFinance</b>'+MENU.map(([g,k,l])=>(g?`<em>${g}</em>`:'')+`<button data-v="${k}" class="${k===view?'on':''}">${l}</button>`).join('')+'<button data-theme-btn>Modo claro/escuro</button><em>Versão 3.5</em>';
+const r=range(),c=calc(r),res=saldoRes(of('res'));
+let h=`<div class="row"><h1>${MENU.find(m=>m[1]===view)[2]}</h1>${['contas','prods'].includes(view)?'':`<select id="per">${['semana','mês','trimestre','ano'].map(p=>`<option ${p===per?'selected':''}>${p}</option>`).join('')}</select><input id="ref" type="date" value="${ref}">`}</div>`;
+if(['nres','vendas','prods','custos'].includes(view))h+='<p><small>Dados compartilhados: a equipe vê as alterações em tempo real.</small></p>';
+if(OLD.length)h+=box(`Você tem ${OLD.length} registro(s) do negócio da versão anterior`,'<p>Ao mover, a equipe com acesso poderá vê-los.</p><button class="p" data-mig>Mover para o negócio compartilhado</button>')+'<br>';
+const f=(...k)=>k.filter(x=>open===x||edit?.t===x).map(x=>form(x)+(edit?'':'<button data-cancel>Fechar</button>')+'<br><br>').join('');
+const acts=b=>`<div class="row">${b}</div>`;
+const busc=`<div class="row"><input id="q" placeholder="Pesquisar" value="${esc(busca)}"></div>`;
+const pend=of('des').filter(x=>x.status!=='Paga').sort((a,b)=>a.data.localeCompare(b.data));
+const conta=x=>`<div class="row"><span style="margin-right:auto" class="${x.data<hoje?'neg':''}">${br(x.data)} ${x.data<hoje?'(vencida)':''}<br>${esc(x.desc)} <small>${esc([x.cat,x.natureza,x.quem].filter(Boolean).join(', '))}</small>: <b>${brl(+x.valor)}</b></span><button data-pay="${x.id}">Marcar como paga</button><button data-e="${x.id}">Editar</button></div>`;
+const cats=(k,l,t='Minhas categorias')=>'<br>'+more(t,acts(nb(k,k==='pessoa'?'Pessoa':'Categoria'))+f(k)+table('Categorias',l,[['Nome',x=>x.desc],...(k==='catn'?[['Usar em',x=>x.uso]]:[]),...(k==='pessoa'?[]:[['Tipo',x=>x.nat]])])).replace('<details',open===k||edit?.t===k?'<details open':'<details');
+const evo=chart([['Receitas','var(--soft)',p=>calc(p).R],['Despesas','var(--neg)',p=>calc(p).G]]);
+const negc=chart([['Faturamento','var(--inf)',p=>calc(p).fat],['Lucro líquido','var(--pos)',p=>calc(p).liq]]);
+if(view==='inicio'){const lim=iso(new Date(Date.now()+7*864e5)),al=pend.filter(x=>x.data<=lim);
+h+=acts(nb('des','Despesa')+nb('rec','Receita')+nb('venda','Venda')+nb('res','Guardar dinheiro'))+grid(card('Saldo pessoal',brl(c.R-c.G),c.R<c.G?'neg':'pos')+card('Reserva',brl(res),'pos')+card('Lucro do negócio',brl(c.liq),c.liq<0?'neg':'pos'))
++(al.length?grid(box('Vencendo em até 7 dias',al.slice(0,3).map(conta).join('')+(al.length>3?`<button data-v="contas">Ver todas (${al.length})</button>`:'')),'w'):'')
++grid(box('Quem pagou no período',hbars(group(inP('des'),x=>x.quem||'Não informado'),'var(--inf)')),'w')+more('Ver gráficos',evo+'<h2>Patrimônio (saldo pessoal + lucro do negócio)</h2>'+chart([['Patrimônio','var(--pos)',p=>{const t=calc(['0',p[1]]);return t.R-t.G+t.liq}]]))}
+if(view==='lanc'){const l=[...inP('rec'),...inP('des')].filter(x=>(!cat||x.cat===cat)&&(!tipo||x.t===tipo));
+h+=acts(nb('des','Despesa')+nb('rec','Receita'))+f('des','rec')+grid(card('Recebido',brl(c.R),'pos')+card('Gasto',brl(c.G),'neg',pct(c.G,c.R)+' da renda')+card('Saldo',brl(c.R-c.G),c.R<c.G?'neg':'pos','Renda livre: '+pct(c.R-c.G,c.R))+card('Saldo do vale-alimentação',brl(sum(of('rec').filter(x=>x.cat===VA&&x.data<=hoje))-sum(of('des').filter(x=>x.forma===VA&&x.status==='Paga'))),'inf','Recebido − gasto, todo o histórico'))
++`<div class="row"><input id="q" placeholder="Pesquisar" value="${esc(busca)}"><select id="tipo"><option value="">Tudo</option><option value="rec" ${tipo==='rec'?'selected':''}>Receitas</option><option value="des" ${tipo==='des'?'selected':''}>Despesas</option></select><select id="cat"><option value="">Todas as categorias</option>${[...new Set([...REC,...of('des').map(x=>x.cat)])].map(o=>`<option ${o===cat?'selected':''}>${o}</option>`).join('')}</select></div>`
++table('Movimentações',l,[['Data',x=>br(x.data)],['Descrição',x=>x.desc],['Valor',x=>(x.t==='des'?'− ':'+ ')+brl(+x.valor)],['Pessoa',x=>x.quem||'–'],['Pagamento',x=>x.forma&&x.forma!=='Não informado'?x.forma:'–'],['Situação',x=>x.t==='des'?x.status:'Recebida']])+'<br>'+more('Gastos por categoria e pessoa',hbars(group(inP('des'),x=>x.cat),'var(--neg)')+'<h2 style="margin-top:14px">Por pessoa</h2>'+hbars(group(inP('des'),x=>x.quem||'Não informado'),'var(--inf)'))}
+if(view==='contas'){const t=new Date(),lim=iso(new Date(t.getFullYear(),t.getMonth()+2,0)),prox=pend.filter(x=>x.data<=lim);
+const linhas=[...Array(12)].map((_,i)=>{const a=new Date(t.getFullYear(),t.getMonth()+i,1),l=of('des').filter(x=>x.data.slice(0,7)===iso(a).slice(0,7)),v=k=>brl(sum(l.filter(x=>(x.conta||'')===k)));return`<tr ${l.length?'':'hidden'}><td>${a.toLocaleDateString('pt-BR',{month:'short',year:'numeric'})}<td>${v('Fixa')}<td>${v('Parcelada')}<td>${v('')}<td><b>${brl(sum(l))}</b>`}).join('');
+h+=acts(nb('des','Conta'))+f('des')+box(`A pagar até ${br(lim)}: ${brl(sum(prox))}`,prox.map(conta).join('')||'<small>Nenhuma conta pendente.</small>')+cats('catc',of('catc'))+cats('pessoa',of('pessoa'),'Pessoas sem conta no app')+more('Previsão por mês',`<div class="x"><table><tr><th>Mês<th>Fixas<th>Parcelas<th>Outras<th>Total</tr>${linhas}</table></div>`)}
+if(view==='res'){const meta=+of('meta')[0]?.valor||0;
+h+=acts(nb('res','Depósito ou retirada'))+f('res')+grid(card('Total guardado',brl(res),'pos')+card('Guardado no período',brl(c.g),'pos',pct(c.g,c.R)+' da renda')+card('Capacidade de poupança',brl(c.R-c.G),'inf','Receitas − despesas'))
++grid(box('Meta',`<div class="bar"><i style="width:${meta?Math.max(0,Math.min(100,res/meta*100)):0}%"></i></div><p>${meta?pct(res,meta)+' de '+brl(meta):'Sem meta definida.'}</p><div class="row"><input id="meta" type="number" min="0" value="${meta||''}" placeholder="Valor da meta"><button data-meta>Salvar meta</button></div>`),'w')
++table('Histórico',of('res'),[['Data',x=>br(x.data)],['Tipo',x=>x.tipo],['Descrição',x=>x.desc],['Valor',x=>brl(+x.valor)]])+'<br>'+more('Ver evolução',chart([['Reserva','var(--soft)',p=>saldoRes(ate('res',p[1]))]])+chart([['Guardado no mês','var(--pos)',p=>saldoRes(inP('res',p))]]))}
+if(view==='nres'){const g=(k,fn)=>group(c.v,pn,fn),lu=g(0,x=>x.qtd*(x.preco-x.custo)),q=g(0,x=>x.qtd),top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0]?.[0]||'–';
+h+=acts(nb('venda','Venda')+nb('neg','Custo'))+f('venda','neg')+grid(card('Faturamento',brl(c.fat),'inf')+card('Lucro líquido',brl(c.liq),c.liq<0?'neg':'pos','Margem: '+pct(c.liq,c.fat))+card('A receber',brl(sum(c.v.filter(x=>x.status==='Pendente'),x=>x.qtd*x.preco))))+box('Últimos 6 meses',negc)+'<br>'
++more('Ver análise completa',grid(card('Custo dos vendidos',brl(c.cpv),'neg')+card('Despesas operacionais',brl(c.op),'neg')+card('Compras de insumos',brl(c.ins))+card('Lucro bruto',brl(c.bruto),'pos')+card('Itens vendidos',sum(c.v,x=>x.qtd),'','Ticket médio: '+(c.v.length?brl(c.fat/c.v.length):'–'))+card('Mais vendido',esc(top(q)))+card('Mais lucrativo',esc(top(lu))))+grid(box('Faturamento por produto',hbars(g(0,x=>x.qtd*x.preco)))+box('Lucro por produto',hbars(lu,'var(--pos)'))+box('Custos e despesas',hbars(group(c.n,x=>x.cat),'var(--neg)')),'w'))}
+if(view==='vendas')h+=acts(nb('venda','Venda'))+(of('prod').length?f('venda'):'<p>Cadastre um produto na aba Produtos antes de registrar vendas.</p>')+busc+table('Vendas',c.v,[['Data',x=>br(x.data)],['Produto',pn],['Qtd.',x=>x.qtd],['Total',x=>brl(x.qtd*x.preco)],['Pagamento',x=>x.forma],['Situação',x=>x.status]]);
+if(view==='prods'){const est=x=>(+x.prodz||0)-sum(of('venda').filter(v=>v.pid===x.id),v=>v.qtd);
+h+=acts(nb('prod','Produto'))+f('prod')+busc+table('Produtos',of('prod'),[['Nome',x=>x.desc],['Preço',x=>brl(+x.preco)],['Custo un.',x=>brl(x.lote/x.rend)],['Lucro un.',x=>brl(x.preco-x.lote/x.rend)],['Margem',x=>pct(x.preco-x.lote/x.rend,+x.preco)],['Estoque',est]])+cats('catn',of('catn'))}
+if(view==='custos')h+=acts(nb('neg','Custo'))+f('neg')+busc+table('Custos e despesas',c.n,[['Data',x=>br(x.data)],['Descrição',x=>x.desc],['Categoria',x=>x.cat],['Tipo',x=>x.natureza],['Valor',x=>brl(+x.valor)]])+cats('catn',of('catn'));
+if(view==='rel'){const m=months().map(x=>({l:x.l,...calc(x.r)}));
+const sel=(id,l,o,v)=>`<label>${l}<select id="${id}">${o.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select></label>`;
+h+=box('Gráfico de pizza',`<div class="row">${sel('pz','O que mostrar',Object.keys(FONTES),pz)}${sel('pzf','Formato do gráfico',['Pizza','Rosca','Meia-lua'],pzf)}</div><canvas id="pzc" style="width:100%;max-width:560px;border-radius:10px"></canvas><div class="row">Baixar: ${['png','pdf','xlsx','csv'].map(f=>`<button data-pz="${f}">${{png:'Imagem PNG',pdf:'PDF',xlsx:'Excel',csv:'CSV'}[f]}</button>`).join('')}</div>`)+'<br>';
+h+=box('Exportar histórico',`<div class="row">${['Pessoal','Negócio'].map(a=>`<button data-x="${a}|xlsx">${a} em Excel</button><button data-x="${a}|csv">${a} em CSV</button>`).join('')}</div>`)+'<br>'+box('Últimos 6 meses',`<div class="x"><table><tr><th>Mês<th>Receitas<th>Despesas<th>Faturamento<th>Lucro líquido</tr>${m.map(x=>`<tr><td>${x.l}<td>${brl(x.R)}<td>${brl(x.G)}<td>${brl(x.fat)}<td>${brl(x.liq)}`).join('')}</table></div>`)}
+$('#app').innerHTML=h;pizza()}
+const say=t=>{const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)scrollTo(0,0)};
+const save=async(o)=>{const{id,...d}=o;await db.doc(loc(d)+'/'+id).set(d)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fail=e=>say('Não foi possível concluir: '+(e.message||e.code));
+document.addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,k=f.dataset.k,o=Object.fromEntries(new FormData(f));
+const old=edit&&edit.t===k?edit:null;
+if(k==='venda'){const p=prod(o.pid);if(!p||!(o.qtd>0))return say('Cadastre um produto e informe a quantidade.');o.preco=o.preco||p.preco;o.custo=old&&old.pid===o.pid?old.custo:p.lote/p.rend}
+const modo=k==='des'&&!old?o.modo:'',ap=o.aplicar,parc=modo==='Parcelada',vt=o.vt;
+const n=modo==='Fixa todo mês'?Math.min(60,Math.max(1,Math.floor(+o.rep)||12)):parc?Math.floor(+o.rep):1;
+if(parc&&!(n>=2&&n<=60))return say('Informe de 2 a 60 parcelas.');
+if(k==='des'||k==='neg'){const c=CT[k]().find(c=>c.desc===o.cat);if(c)o.natureza=c.nat}
+delete o.rep;delete o.modo;delete o.vt;delete o.aplicar;
+const serie=n>1?uid():'',cents=Math.round(o.valor*100),base=Math.floor(cents/n);
+f.querySelector('button').disabled=true;
+try{for(let i=0;i<n;i++){const d={...old,...o,t:k,id:old?.id||uid()};
+if(serie){d.serie=serie;d.conta=parc?'Parcelada':'Fixa'}
+if(parc){if(vt==='Total da compra')d.valor=((base+(i<cents-base*n?1:0))/100).toFixed(2);d.desc=`${o.desc} (${i+1}/${n})`}
+if(i){const[y,m,day]=o.data.split('-').map(Number);d.data=iso(new Date(y,m-1+i,Math.min(day,new Date(y,m+i,0).getDate())));d.status='Pendente';d.pagto=''}await save(d)}
+if(old&&loc(old)!==loc({...old,...o}))await db.doc(loc(old)+'/'+old.id).delete();
+if(ap==='Este e os próximos')for(const x of of('des').filter(x=>x.serie===old.serie&&x.data>old.data&&x.status!=='Paga'))await save({...x,valor:o.valor,cat:o.cat,forma:o.forma,desc:old.conta==='Fixa'?o.desc:x.desc});
+edit=null;open=null;say('');render()}catch(e){fail(e);f.querySelector('button').disabled=false}});
+document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+try{if(d.v){view=d.v;edit=open=null;busca=cat=tipo='';render();scrollTo(0,0)}
+else if(d.new){open=d.new;edit=null;if(view==='inicio')view={des:'lanc',rec:'lanc',venda:'vendas',res:'res'}[open];render();$(`form[data-k="${open}"]`)?.querySelector('input,select').focus()}
+else if(d.pay){const x=D.find(x=>x.id===d.pay);await save({...x,status:'Paga',pagto:hoje});render()}
+else if('themeBtn'in d){const e=document.documentElement,dark=e.dataset.theme?e.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;e.dataset.theme=dark?'light':'dark'}
+else if('cancel'in d){edit=open=null;render()}
+else if(d.e){edit=D.find(x=>x.id===d.e);open=null;view={rec:'lanc',des:'lanc',res:'res',venda:'vendas',neg:'custos',prod:'prods',catc:'contas',pessoa:'contas',catn:view==='prods'?'prods':'custos'}[edit.t];render();$(`form[data-k="${edit.t}"]`).scrollIntoView()}
+else if(d.d){if(b.textContent!=='Confirmar')return b.textContent='Confirmar';const x=D.find(x=>x.id===d.d);if(x)await db.doc(loc(x)+'/'+x.id).delete()}
+else if(d.ds){if(b.textContent!=='Confirmar')return b.textContent='Confirmar';const y=D.find(x=>x.id===d.ds);for(const x of of('des').filter(x=>x.serie===y.serie&&x.data>=y.data&&(x.id===y.id||x.status!=='Paga')))await db.doc(loc(x)+'/'+x.id).delete();render()}
+else if('mig'in d){b.disabled=true;for(const x of[...OLD]){await save(x);await db.doc(path+'/'+x.id).delete()}render()}
+else if('meta'in d)await save({id:'meta',t:'meta',valor:$('#meta').value})
+else if(d.pz)await baixar(d.pz)
+else if(d.x){const[a,fmt]=d.x.split('|'),types=a==='Pessoal'?['rec','des','res']:['prod','venda','neg'],wb=XLSX.utils.book_new();
+const rows=t=>of(t).map(({t,...x})=>{for(const k of['valor','qtd','preco','custo','lote','rend','prodz'])if(x[k]!=null&&x[k]!=='')x[k]=+x[k];if(x.pid)x.produto=prod(x.pid)?.desc;return{registro:S[t].n,...x}});
+let data;if(fmt==='csv')data='\ufeff'+XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(types.flatMap(rows)),{FS:';'});
+else{types.forEach(t=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows(t)),S[t].n.slice(0,31)));data=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])}
+if(!dl)return say('Download indisponível nesta visualização.');await dl.save({filename:`myfinance-${a==='Pessoal'?'pessoal':'negocio'}.${fmt}`,data})}}catch(e){fail(e)}});
+document.addEventListener('input',e=>{const f=e.target.closest('form[data-k=des]'),p=f?.parentElement.querySelector('[data-prev]');if(!p)return;const o=Object.fromEntries(new FormData(f)),n=Math.floor(+o.rep),v=+o.valor;
+p.textContent=o.modo==='Parcelada'&&n>1&&v>0?(o.vt==='Total da compra'?`${n} parcelas de cerca de ${brl(v/n)}, total ${brl(v)}`:`${n} parcelas de ${brl(v)}, total ${brl(v*n)}`):o.modo==='Fixa todo mês'&&v>0?`${brl(v)} por mês, durante ${Math.min(60,Math.max(1,n||12))} meses`:''});
+document.addEventListener('change',e=>{const{id,value}=e.target;if(id==='per')per=value;else if(id==='ref')ref=value||hoje;else if(id==='q')busca=value;else if(id==='cat')cat=value;else if(id==='tipo')tipo=value;else if(id==='pz')pz=value;else if(id==='pzf')pzf=value;else return;render()});
+(async()=>{try{const u=await window.claude?.use('user');db=await window.claude?.use('db');dl=await window.claude?.use('downloads');const me=await u?.id();
+if(!db||!me)return say('Abra o app publicado, conectado à sua conta Claude, para acessar e salvar os dados.');path='data/users/'+me;
+let first=true;const got={};
+const merge=(k,snap)=>{got[k]=1;const l=snap.docs.map(x=>({...x.data(),id:x.id}));if(k==='p'){P=l.filter(x=>!NT.includes(x.t));OLD=l.filter(x=>NT.includes(x.t))}else N=l;
+D=[...P,...N];say(l.length>=1000?'Limite de 1.000 registros atingido. Exporte e arquive os antigos.':'');
+// não redesenhar enquanto a pessoa preenche um formulário
+if((first&&got.p)||(!open&&!edit&&!/INPUT|SELECT/.test(document.activeElement.tagName))){first=false;render()}};
+db.collection(path).limit(1000).onSnapshot(x=>merge('p',x),fail);
+db.collection('negocio').limit(1000).onSnapshot(x=>merge('n',x),()=>say('Sem acesso aos dados do negócio. Peça ao dono do app acesso de colaborador.'))}catch(e){fail(e)}})();
+</script></body></html>

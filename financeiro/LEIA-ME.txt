@@ -1,0 +1,11 @@
+MyFinance 3.4: hospedagem gratuita com cadastro de usuários e grupos
+
+1. Crie uma conta e um projeto em supabase.com (plano Free).
+2. Em SQL Editor, cole todo o banco.sql e execute.
+3. Em Authentication, deixe o cadastro de novos usuários ligado. Para quem se cadastra poder entrar na hora, desligue a confirmação de e-mail (Confirm email), pois o envio padrão do Supabase é muito limitado. Ou configure um serviço de e-mail próprio.
+4. Copie a Project URL e a chave anon (ou publishable) e cole no início do script em index.html.
+5. Em app.netlify.com/drop, arraste uma pasta com apenas o index.html.
+6. Abra o endereço, toque em Criar conta e depois em Grupo para criar um grupo. Envie o código a quem for entrar (cônjuge, sócio).
+
+Compartilhar: nos lançamentos, escolha Compartilhar com o grupo = Sim. Os dados do negócio são sempre do grupo. Sem grupo, tudo continua só seu.
+Atenção: o plano Free do Supabase pausa projetos com pouca atividade por 7 dias. Exporte os dados de vez em quando como backup.
